@@ -702,10 +702,12 @@ function main(config) {
   }
   for (const e of entryNames) {
     const mem = byEntry[e] || [];
-    // 入口组保持纯 select（不前插 hidden smart 组）：入口组仅作入口筛选，
-    // Smart 内核对 hidden smart 组的引用链检测过严时会误报环（JP US SG Proxies HK TW）
+    // 恢复入口组·智能（hidden smart，用户要求保留）——
+    // 注意：此前环引用 [JP US SG Proxies HK TW] 与入口组无关（环链不含入口组名），
+    // 入口·智能成员为纯中转名，不参与组间引用
+    pushG(anchorSmart(entryDisp(e) + "·智能", mem.slice(), ICON("airport")));
     pushG({ name: entryDisp(e), type: "select",
-      proxies: mem.slice(), icon: ICON("airport") });
+      proxies: [entryDisp(e) + "·智能", ...mem], icon: ICON("airport") });
   }
 
   // 3d+) TikTok / Niconico 组（原订阅无此组时新建，标准引用链）

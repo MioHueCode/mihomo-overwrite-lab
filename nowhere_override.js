@@ -135,6 +135,8 @@ const SORT_MODE = 1;
 
 // ── 8. 是否跳过 Cloudflare 节点（server 含 "cf" 不参与入口收集与中转）──
 const SKIP_CF = true;
+// TLS 分片开关：CF 原始线路被阻断时开启（fragment 绕过 SNI 阻断），默认开启
+const ENABLE_TLS_FRAGMENT = true;
 
 // ── 9. "跳过"标记：接入点为这些值表示没有中转入口 ──
 const SKIP_MARKERS = new Set([
@@ -413,6 +415,22 @@ function processProxies(proxies) {
   // KEEP_ORIGINAL_NODES=true  → 中转节点在前 + 全部原节点在后
   // KEEP_ORIGINAL_NODES=false → 中转节点在前 + 未参与中转的节点在后
   const originalOutput = KEEP_ORIGINAL_NODES ? proxies : untouchedNodes;
+  // ── TLS 分片（fragment）：CF 的 TLS ClientHello 被 GFW 阻断时，分片可绕过——让基础（原始线路）节点可用
+  //    仅对原始透传节点中 type=vless/trojan 且 tls 且 server 含 cf 的节点注入（中转节点由入口机出站，不受影响）
+  if (ENABLE_TLS_FRAGMENT) {
+    let fragCount = 0;
+    for (let fi = 0; fi < originalOutput.length; fi++) {
+      const p = originalOutput[fi];
+      if (!p || typeof p.server !== "string") continue;
+      if ((p.type === "vless" || p.type === "trojan") && p.tls && p.server.toLowerCase().includes("cf")) {
+        originalOutput[fi] = Object.assign({}, p, {
+          fragment: { start: "10-20", end: "50-100", interval: "10-20" }
+        });
+        fragCount++;
+      }
+    }
+    if (fragCount) console.log("[Nowhere] TLS 分片已开启: " + fragCount + " 个 CF 原始节点注入 fragment");
+  }
   // 未参与中转的节点统一加后缀  - 原始（与 .入口/.线路 命名风格一致）
   for (let oi = 0; oi < originalOutput.length; oi++) {
     const p = originalOutput[oi];

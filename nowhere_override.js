@@ -403,38 +403,7 @@ function processProxies(proxies) {
     throw new Error(`SORT_MODE 必须是 1 或 2，当前值：${SORT_MODE}`);
   }
 
-  // ── 4.5 默认入口提权：每个落地节点的中转中，其 ENTRY_NODE_MAP 主入口的中转排到该节点中转的首位
-  //      （与官网"接入点切换"的默认入口保持一致）
-  var nodeDefaultRelay = new Map();   // baseName → 主入口中转节点
-  for (var gi = 0; gi < generatedNodes.length; gi++) {
-    var gn = generatedNodes[gi].name;
-    var sep = gn.indexOf(" - ");
-    if (sep < 0) continue;
-    var base = gn.slice(0, sep), apName = gn.slice(sep + 3);
-    var defAp = ENTRY_NODE_MAP[getNodeKey(base)];
-    if (defAp && apName === defAp && !nodeDefaultRelay.has(base)) nodeDefaultRelay.set(base, generatedNodes[gi]);
-  }
-  if (nodeDefaultRelay.size) {
-    var reordered = [], promoted = new Set();
-    // 第一轮：每个节点先放主入口中转
-    for (var gi2 = 0; gi2 < generatedNodes.length; gi2++) {
-      var gn2 = generatedNodes[gi2].name;
-      var sep2 = gn2.indexOf(" - ");
-      var base2 = sep2 > 0 ? gn2.slice(0, sep2) : "";
-      if (base2 && nodeDefaultRelay.has(base2) && nodeDefaultRelay.get(base2) === generatedNodes[gi2]) {
-        reordered.push(generatedNodes[gi2]);
-        promoted.add(gi2);
-      }
-    }
-    // 第二轮：其余中转按原顺序
-    for (var gi3 = 0; gi3 < generatedNodes.length; gi3++) {
-      if (!promoted.has(gi3)) reordered.push(generatedNodes[gi3]);
-    }
-    // generatedNodes 就地替换
-    generatedNodes.length = 0;
-    for (var gi4 = 0; gi4 < reordered.length; gi4++) generatedNodes.push(reordered[gi4]);
-    stats.defaultEntryPromoted = nodeDefaultRelay.size;
-  }
+  // （默认入口提权已改为地区组内按节点局部提权，不再全局重排）
 
   stats.targets = targetNodes.length;
   stats.untouched = untouchedNodes.length;
@@ -643,10 +612,29 @@ function main(config) {
     if (out.__done) { delete out.__done; }
     else if (isRegion) {
       // 地区组：select（可见），组内前插本组隐藏智能 + 全局智能选择
-      const sub = anchorSmart(g.name + "·智能", newProxies.slice(), gAbbr ? gAbbr.icon : (REGION_ABBR_LIST.find(a=>a.abbr===g.name)||{}).icon);
+      // 默认入口提权（组内局部）：同一节点的多个中转中，其 ENTRY_NODE_MAP 主入口排该节点中转首位。
+      // 节点之间相对顺序不变（不影响全局智能选择组顺序）。
+      const reorderedLocal = [];
+      const pending = new Map();   // base → {default: relay, rest: []}
+      const orderedBases = [];
+      for (const nm of newProxies) {
+        const sep = nm.indexOf(" - ");
+        const base = sep > 0 ? nm.slice(0, sep) : nm;
+        if (!pending.has(base)) { pending.set(base, { def: null, rest: [] }); orderedBases.push(base); }
+        const rec = pending.get(base);
+        const defAp = ENTRY_NODE_MAP[getNodeKey(base)];
+        if (defAp && nm.slice(sep + 3) === defAp && !rec.def) rec.def = nm;
+        else rec.rest.push(nm);
+      }
+      for (const base of orderedBases) {
+        const rec = pending.get(base);
+        if (rec.def) reorderedLocal.push(rec.def);
+        reorderedLocal.push(...rec.rest);
+      }
+      const sub = anchorSmart(g.name + "·智能", reorderedLocal.slice(), gAbbr ? gAbbr.icon : (REGION_ABBR_LIST.find(a=>a.abbr===g.name)||{}).icon);
       pushG(sub);
       out.type = "select";
-      out.proxies = [g.name + "·智能", ...newProxies];
+      out.proxies = [g.name + "·智能", ...reorderedLocal];
     } else if (!hasBuiltin && g.name !== "Proxies") {
       // Final/Steam：原订阅成员放第一，再接统一引用链；其余业务组：Proxies 打头 → 智能选择 → 最低延迟 → 地区组 → 入口组
       const regionRefs = regionWords.map(w => REGION_ABBR[w] && REGION_ABBR[w].abbr).filter(Boolean);

@@ -37,10 +37,10 @@ const ENTRY_NODE_TEXT = `
 美国 03:日本软银
 
 意大利 01:(IPv6)日本优化
-印度 01:(IPv6)日本AWS
+印度 01:(IPv6)日本优化
 泰国 01:(IPv6)新加坡AWS
-澳洲 01:(IPv6)新加坡AWS
-墨西哥 01:日本优化
+澳洲 01:(IPv6)日本AWS
+墨西哥 01:(IPv6)新加坡AWS
 巴西 01:日本优化
 `;
 
@@ -402,6 +402,40 @@ function processProxies(proxies) {
   } else {
     throw new Error(`SORT_MODE 必须是 1 或 2，当前值：${SORT_MODE}`);
   }
+
+  // ── 4.5 默认入口提权：每个落地节点的中转中，其 ENTRY_NODE_MAP 主入口的中转排到该节点中转的首位
+  //      （与官网"接入点切换"的默认入口保持一致）
+  var nodeDefaultRelay = new Map();   // baseName → 主入口中转节点
+  for (var gi = 0; gi < generatedNodes.length; gi++) {
+    var gn = generatedNodes[gi].name;
+    var sep = gn.indexOf(" - ");
+    if (sep < 0) continue;
+    var base = gn.slice(0, sep), apName = gn.slice(sep + 3);
+    var defAp = ENTRY_NODE_MAP[getNodeKey(base)];
+    if (defAp && apName === defAp && !nodeDefaultRelay.has(base)) nodeDefaultRelay.set(base, generatedNodes[gi]);
+  }
+  if (nodeDefaultRelay.size) {
+    var reordered = [], promoted = new Set();
+    // 第一轮：每个节点先放主入口中转
+    for (var gi2 = 0; gi2 < generatedNodes.length; gi2++) {
+      var gn2 = generatedNodes[gi2].name;
+      var sep2 = gn2.indexOf(" - ");
+      var base2 = sep2 > 0 ? gn2.slice(0, sep2) : "";
+      if (base2 && nodeDefaultRelay.has(base2) && nodeDefaultRelay.get(base2) === generatedNodes[gi2]) {
+        reordered.push(generatedNodes[gi2]);
+        promoted.add(gi2);
+      }
+    }
+    // 第二轮：其余中转按原顺序
+    for (var gi3 = 0; gi3 < generatedNodes.length; gi3++) {
+      if (!promoted.has(gi3)) reordered.push(generatedNodes[gi3]);
+    }
+    // generatedNodes 就地替换
+    generatedNodes.length = 0;
+    for (var gi4 = 0; gi4 < reordered.length; gi4++) generatedNodes.push(reordered[gi4]);
+    stats.defaultEntryPromoted = nodeDefaultRelay.size;
+  }
+
   stats.targets = targetNodes.length;
   stats.untouched = untouchedNodes.length;
   stats.generated = generatedNodes.length;

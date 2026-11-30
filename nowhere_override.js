@@ -669,9 +669,26 @@ function main(config) {
     if (!ab) continue;
     if (!seen.has(ab.abbr)) {
       const mem = byRegion[w] || [];
-      pushG(anchorSmart(ab.abbr + "·智能", mem.slice(), ab.icon));
+      // 默认入口提权（组内局部）：同一节点的多个中转中，其 ENTRY_NODE_MAP 主入口排该节点中转首位
+      const reordered = [];
+      const pending = new Map(), orderedBases = [];
+      for (const nm of mem) {
+        const sep = nm.indexOf(" - ");
+        const base = sep > 0 ? nm.slice(0, sep) : nm;
+        if (!pending.has(base)) { pending.set(base, { def: null, rest: [] }); orderedBases.push(base); }
+        const rec = pending.get(base);
+        const defAp = ENTRY_NODE_MAP[getNodeKey(base)];
+        if (defAp && nm.slice(sep + 3) === defAp && !rec.def) rec.def = nm;
+        else rec.rest.push(nm);
+      }
+      for (const base of orderedBases) {
+        const rec = pending.get(base);
+        if (rec.def) reordered.push(rec.def);
+        reordered.push(...rec.rest);
+      }
+      pushG(anchorSmart(ab.abbr + "·智能", reordered, ab.icon));
       pushG({ name: ab.abbr, type: "select",
-        proxies: [ab.abbr + "·智能", "智能选择", "最低延迟", ...mem], icon: ab.icon });
+        proxies: [ab.abbr + "·智能", "智能选择", "最低延迟", ...reordered], icon: ab.icon });
     }
   }
 
@@ -685,9 +702,10 @@ function main(config) {
   }
   for (const e of entryNames) {
     const mem = byEntry[e] || [];
-    pushG(anchorSmart(entryDisp(e) + "·智能", mem.slice(), ICON("airport")));
+    // 入口组保持纯 select（不前插 hidden smart 组）：入口组仅作入口筛选，
+    // Smart 内核对 hidden smart 组的引用链检测过严时会误报环（JP US SG Proxies HK TW）
     pushG({ name: entryDisp(e), type: "select",
-      proxies: [entryDisp(e) + "·智能", ...mem], icon: ICON("airport") });
+      proxies: mem.slice(), icon: ICON("airport") });
   }
 
   // 3d+) TikTok / Niconico 组（原订阅无此组时新建，标准引用链）

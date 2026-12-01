@@ -430,7 +430,7 @@ function processProxies(proxies) {
       fragCount++;
     }
   }
-  if (fragCount) console.log("[Nowhere] CF 分片副本已生成: " + fragCount + " 个（由 CF分片控制 组切换）");
+  if (fragCount) console.log("[Nowhere] CF 分片双套已生成: " + fragCount + " 对（原始.分片开 / 原始.分片关）");
   // 未参与中转的节点统一加后缀：基础节点 "- 原始.分片关"（双套命名），高级节点 "- 原始"
   for (let oi = 0; oi < originalOutput.length; oi++) {
     const p = originalOutput[oi];
@@ -837,6 +837,31 @@ function main(config) {
       else if (!nm.endsWith(" - 原始.分片关") && !nm.endsWith(" - 原始.分片开")) {
         grp.proxies[mi] = nm + " - 原始.分片关";
       }
+    }
+  }
+  // ── 基础.线路 分片智能组：两套基础节点各自建智能选路组，插入基础.线路组（两套节点之前）
+  const basicTierGrp = ordered.find(g => g.name === "基础.线路");
+  if (basicTierGrp && Array.isArray(basicTierGrp.proxies)) {
+    const guanNodes = basicTierGrp.proxies.filter(n => typeof n === "string" && n.endsWith(" - 原始.分片关"));
+    const kaiNodes = basicTierGrp.proxies.filter(n => typeof n === "string" && n.endsWith(" - 原始.分片开"));
+    const mkSmart = (nm, members) => ({
+      name: nm, type: "smart", strategy: "sticky-sessions", uselightgbm: true,
+      collectdata: false, "sample-rate": "1", "prefer-asn": false,
+      "policy-priority": "", "type-priority": "", "include-all-providers": false,
+      "empty-fallback": "REJECT", hidden: true, proxies: members.slice(),
+      icon: ICON("airport")
+    });
+    if (guanNodes.length) ordered.push(mkSmart("基础.线路.分片关智能", guanNodes));
+    if (kaiNodes.length) ordered.push(mkSmart("基础.线路.分片开智能", kaiNodes));
+    // 插入基础.线路组成员（地区·智能后、两套节点前）
+    const smartRefs = [];
+    if (guanNodes.length) smartRefs.push("基础.线路.分片关智能");
+    if (kaiNodes.length) smartRefs.push("基础.线路.分片开智能");
+    if (smartRefs.length) {
+      const firstNodeIdx = basicTierGrp.proxies.findIndex(n => typeof n === "string" && n.includes("[基础]"));
+      const head = basicTierGrp.proxies.slice(0, firstNodeIdx >= 0 ? firstNodeIdx : basicTierGrp.proxies.length);
+      const tail = basicTierGrp.proxies.slice(firstNodeIdx >= 0 ? firstNodeIdx : basicTierGrp.proxies.length);
+      basicTierGrp.proxies = [...head, ...smartRefs, ...tail];
     }
   }
   // LightGBM 模型自动更新（smart 组 uselightgbm 依赖模型，与 mini/smart_tier 同款配置）

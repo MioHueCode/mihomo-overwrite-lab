@@ -705,8 +705,19 @@ function main(config) {
         reordered.push(...rec.rest);
       }
       pushG(anchorSmart(ab.abbr + "·智能", reordered, ab.icon));
+      // 每节点专属智能组（如 JP01智能：该节点全部入口的智能选路），插入地区组供快速锁定单节点
+      for (const base of orderedBases) {
+        const nodeRelays = reordered.filter(x => x.startsWith(base + " - "));
+        if (nodeRelays.length >= 2) {
+          pushG(anchorSmart(base + "智能", nodeRelays, ab.icon));
+        }
+      }
+      // 组成员：地区·智能 → 各节点专属智能（JP01智能等）→ 各节点中转（去掉全局智能选择/最低延迟）
+      const nodeSmartRefs = orderedBases
+        .filter(base => (reordered.filter(x => x.startsWith(base + " - "))).length >= 2)
+        .map(base => base + "智能");
       pushG({ name: ab.abbr, type: "select",
-        proxies: [ab.abbr + "·智能", "智能选择", "最低延迟", ...reordered], icon: ab.icon });
+        proxies: [ab.abbr + "·智能", ...nodeSmartRefs, ...reordered], icon: ab.icon });
     }
   }
 

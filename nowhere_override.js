@@ -136,7 +136,7 @@ const SORT_MODE = 1;
 // ── 8. 是否跳过 Cloudflare 节点（server 含 "cf" 不参与入口收集与中转）──
 const SKIP_CF = true;
 // TLS 分片开关：CF 原始线路被阻断时开启（fragment 绕过 SNI 阻断），默认开启
-const ENABLE_TLS_FRAGMENT = true;
+const ENABLE_TLS_FRAGMENT = false; // 基础节点关闭分片（用户要求）
 
 // ── 9. "跳过"标记：接入点为这些值表示没有中转入口 ──
 const SKIP_MARKERS = new Set([
@@ -594,14 +594,35 @@ function main(config) {
       if (byRegion[w]) for (const rn of byRegion[w]) if (!extra.includes(rn)) extra.push(rn);
     }
     if (!extra.length && byRegion[g.name]) extra = [...byRegion[g.name]];
-    const newProxies = extra.length ? [...proxies, ...extra] : proxies.slice();
+
+    // 节点专属智能组引用：地区缩写后紧跟该地区全部节点智能组（HK→HK01智能,HK02智能...）
+    // 推导式生成（不依赖 newGroups 时序）：地区词→byRegion base 列表→缩写+编号+智能
+    const nodeSmartOf = (ab) => {
+      if (!ab) return [];
+      const word = (REGION_ABBR_LIST.find(a => a.abbr === ab) || {}).name
+        || Object.keys(REGION_ABBR).find(k => REGION_ABBR[k] && REGION_ABBR[k].abbr === ab);
+      if (!word || !byRegion[word]) return [];
+      const refs = [];
+      for (const nm of byRegion[word]) {
+        const sep = nm.indexOf(" - ");
+        const base = sep > 0 ? nm.slice(0, sep) : nm;
+        const key = getNodeKey(base);
+        if (!key) continue;
+        const num = String(parseInt((key.match(/0*(\d+)\s*$/) || [,"0"])[1], 10)).padStart(2, "0");
+        const ref = ab + num + "智能";
+        if (!refs.includes(ref)) refs.push(ref);
+      }
+      return refs;
+    };
+        const newProxies = extra.length ? [...proxies, ...extra] : proxies.slice();
     const isRegion = g.name !== "Proxies" && g.name !== "Final" && g.name !== "Steam" && g.name !== "PayPal" && g.name !== "Spotify" && !!(gAbbr || byRegion[g.name] || extra.length);
     const out = Object.assign({}, g, { proxies: newProxies });
     // PayPal/Spotify：DIRECT 挪到末尾（不排第一），引用链在前
     if ((g.name === "PayPal" || g.name === "Spotify") && !isRegion) {
       const psBuiltins = proxies.filter(p => p === "DIRECT" || p === "REJECT" || p === "PASS" || p === "COMPATIBLE");
+      const regionRefsA = regionWords.map(w => REGION_ABBR[w] && REGION_ABBR[w].abbr).filter(Boolean);
       out.proxies = ["Proxies", "智能选择", "最低延迟",
-        ...regionWords.map(w => REGION_ABBR[w] && REGION_ABBR[w].abbr).filter(Boolean),
+        ...regionRefsA.flatMap(ab => [ab, ...nodeSmartOf(ab)]),
         ...["高级.线路", "基础.线路"].filter(t => byTier[t.replace(".线路","")] && byTier[t.replace(".线路","")].length),
         ...entryNames.map(e => entryDisp(e)), ...psBuiltins];
       out.__done = true;
@@ -609,8 +630,9 @@ function main(config) {
     // Final/Steam：策略组不含真实节点，Proxies 第一 + 统一链（有 DIRECT 则挪末尾）
     if ((g.name === "Final" || g.name === "Steam") && !isRegion) {
       const fsBuiltins = proxies.filter(p => p === "DIRECT" || p === "REJECT" || p === "PASS" || p === "COMPATIBLE");
+      const regionRefsB = regionWords.map(w => REGION_ABBR[w] && REGION_ABBR[w].abbr).filter(Boolean);
       out.proxies = ["Proxies", "智能选择", "最低延迟",
-        ...regionWords.map(w => REGION_ABBR[w] && REGION_ABBR[w].abbr).filter(Boolean),
+        ...regionRefsB.flatMap(ab => [ab, ...nodeSmartOf(ab)]),
         ...["高级.线路", "基础.线路"].filter(t => byTier[t.replace(".线路","")] && byTier[t.replace(".线路","")].length),
         ...entryNames.map(e => entryDisp(e)), ...fsBuiltins];
       out.__done = true;
@@ -624,7 +646,7 @@ function main(config) {
       const refs = ["Proxies", "智能选择", "最低延迟", ...regionRefs, ...entryRefs].filter(x => proxies.includes(x));
       // 其余（如 Bilibili）：DIRECT 保持原订阅第一位置
       out.proxies = [...builtins, "Proxies", "智能选择", "最低延迟",
-        ...regionRefs, ...tierRefs, ...entryRefs];
+        ...regionRefs.flatMap(ab => [ab, ...nodeSmartOf(ab)]), ...tierRefs, ...entryRefs];
       out.__done = true;
     }
     if (out.__done) { delete out.__done; }
@@ -649,6 +671,16 @@ function main(config) {
         if (rec.def) reorderedLocal.push(rec.def);
         reorderedLocal.push(...rec.rest);
       }
+      // 地区组排序：高级各入口节点（交叉中转）→ 原始高级 → 原始基础
+      const relayHigh = [], origHigh = [], origBase = [], others = [];
+      for (const nm of reorderedLocal) {
+        if (nm.includes(" - ") && !nm.endsWith(" - 原始") && nm.includes("[高级]")) relayHigh.push(nm);
+        else if (nm.includes("[高级]")) origHigh.push(nm);
+        else if (nm.includes("[基础]")) origBase.push(nm);
+        else others.push(nm);
+      }
+      reorderedLocal.length = 0;
+      reorderedLocal.push(...relayHigh, ...origHigh, ...origBase, ...others);
       const sub = anchorSmart(g.name + "·智能", reorderedLocal.slice(), gAbbr ? gAbbr.icon : (REGION_ABBR_LIST.find(a=>a.abbr===g.name)||{}).icon);
       pushG(sub);
       // 每节点专属智能组（HK01智能/JP01智能…，hidden 不占代理页顶层，组内引用可选）
@@ -670,7 +702,7 @@ function main(config) {
       const regionRefs = regionWords.map(w => REGION_ABBR[w] && REGION_ABBR[w].abbr).filter(Boolean);
       const tierRefs = ["高级.线路", "基础.线路"].filter(t => byTier[t.replace(".线路","")] && byTier[t.replace(".线路","")].length);
       const entryRefs = entryNames.map(e => entryDisp(e));
-      out.proxies = ["Proxies", "智能选择", "最低延迟", ...regionRefs, ...tierRefs, ...entryRefs];
+      out.proxies = ["Proxies", "智能选择", "最低延迟", ...regionRefs.flatMap(ab => [ab, ...nodeSmartOf(ab)]), ...tierRefs, ...entryRefs];
     } else if (g.name === "Proxies") {
       out.type = "select";
       const regionRefs = [];
@@ -680,7 +712,7 @@ function main(config) {
       }
       const tierRefs = ["高级.线路", "基础.线路"].filter(t => byTier[t.replace(".线路","")] && byTier[t.replace(".线路","")].length);
       const entryRefs = entryNames.map(e => entryDisp(e));
-      out.proxies = ["智能选择", "最低延迟", ...regionRefs, ...tierRefs, ...entryRefs];
+      out.proxies = ["智能选择", "最低延迟", ...regionRefs.flatMap(ab => [ab, ...nodeSmartOf(ab)]), ...tierRefs, ...entryRefs];
     }
     if (!out.icon) {
       const byAbbr = REGION_ABBR_LIST.find(a => a.abbr === g.name);
@@ -718,14 +750,17 @@ function main(config) {
       }
       pushG(anchorSmart(ab.abbr + "·智能", reordered, ab.icon));
       // 每节点专属智能组（如 IN01智能：该节点全部入口的智能选路），插入地区组供快速锁定单节点
-      // hidden:true：不占代理页顶层列表，但组内引用项仍可选
+      // 命名统一为缩写+编号（与引用链 nodeSmartOf 推导一致）；hidden:true 不占代理页顶层，组内引用仍可选
       const nodeSmartRefs = [];
       for (const base of orderedBases) {
         const nodeRelays = reordered.filter(x => x.startsWith(base + " - "));
-        if (nodeRelays.length >= 2) {
-          pushG(Object.assign(anchorSmart(base + "智能", nodeRelays, ab.icon), { hidden: true }));
-          nodeSmartRefs.push(base + "智能");
-        }
+        if (nodeRelays.length < 2) continue;
+        const key = getNodeKey(base);
+        if (!key) continue;
+        const num = String(parseInt((key.match(/0*(\d+)\s*$/) || [,"0"])[1], 10)).padStart(2, "0");
+        const nm = ab.abbr + num + "智能";
+        pushG(Object.assign(anchorSmart(nm, nodeRelays, ab.icon), { hidden: true }));
+        if (!nodeSmartRefs.includes(nm)) nodeSmartRefs.push(nm);
       }
       // 组成员：地区·智能 → 各节点专属智能（JP01智能等）→ 各节点中转（去掉全局智能选择/最低延迟）
       pushG({ name: ab.abbr, type: "select",

@@ -706,16 +706,19 @@ function main(config) {
       }
       pushG(anchorSmart(ab.abbr + "·智能", reordered, ab.icon));
       // 每节点专属智能组（如 JP01智能：该节点全部入口的智能选路），插入地区组供快速锁定单节点
+      // 注意：不用 anchorSmart（hidden:true 会被客户端 UI 过滤），节点智能组必须可见
+      const nodeSmartRefs = [];
       for (const base of orderedBases) {
         const nodeRelays = reordered.filter(x => x.startsWith(base + " - "));
         if (nodeRelays.length >= 2) {
-          pushG(anchorSmart(base + "智能", nodeRelays, ab.icon));
+          pushG({ name: base + "智能", type: "smart", strategy: "sticky-sessions",
+            uselightgbm: true, collectdata: false, "sample-rate": "1", "prefer-asn": false,
+            "policy-priority": "", "type-priority": "", "include-all-providers": false,
+            "empty-fallback": "REJECT", proxies: nodeRelays, icon: ab.icon });
+          nodeSmartRefs.push(base + "智能");
         }
       }
       // 组成员：地区·智能 → 各节点专属智能（JP01智能等）→ 各节点中转（去掉全局智能选择/最低延迟）
-      const nodeSmartRefs = orderedBases
-        .filter(base => (reordered.filter(x => x.startsWith(base + " - "))).length >= 2)
-        .map(base => base + "智能");
       pushG({ name: ab.abbr, type: "select",
         proxies: [ab.abbr + "·智能", ...nodeSmartRefs, ...reordered], icon: ab.icon });
     }

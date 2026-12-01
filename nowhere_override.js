@@ -651,8 +651,20 @@ function main(config) {
       }
       const sub = anchorSmart(g.name + "·智能", reorderedLocal.slice(), gAbbr ? gAbbr.icon : (REGION_ABBR_LIST.find(a=>a.abbr===g.name)||{}).icon);
       pushG(sub);
+      // 每节点专属智能组（HK01智能/JP01智能…，hidden 不占代理页顶层，组内引用可选）
+      const gIcon = gAbbr ? gAbbr.icon : (REGION_ABBR_LIST.find(a=>a.abbr===g.name)||{}).icon;
+      const nodeSmartRefsLocal = [];
+      for (const base of orderedBases) {
+        const nodeRelays = reorderedLocal.filter(x => x.startsWith(base + " - "));
+        const num = (function(){ const m = /0*(\d+)\s*$/.exec(getNodeKey(base) || ""); return m ? String(parseInt(m[1],10)).padStart(2,"0") : ""; })();
+        const nm = (gAbbr ? gAbbr.abbr : g.name) + num + "智能";
+        if (nodeRelays.length >= 2 && num) {
+          pushG(Object.assign(anchorSmart(nm, nodeRelays, gIcon), { hidden: true }));
+          nodeSmartRefsLocal.push(nm);
+        }
+      }
       out.type = "select";
-      out.proxies = [g.name + "·智能", ...reorderedLocal];
+      out.proxies = [g.name + "·智能", ...nodeSmartRefsLocal, ...reorderedLocal];
     } else if (!hasBuiltin && g.name !== "Proxies") {
       // Final/Steam：原订阅成员放第一，再接统一引用链；其余业务组：Proxies 打头 → 智能选择 → 最低延迟 → 地区组 → 入口组
       const regionRefs = regionWords.map(w => REGION_ABBR[w] && REGION_ABBR[w].abbr).filter(Boolean);
@@ -705,16 +717,13 @@ function main(config) {
         reordered.push(...rec.rest);
       }
       pushG(anchorSmart(ab.abbr + "·智能", reordered, ab.icon));
-      // 每节点专属智能组（如 JP01智能：该节点全部入口的智能选路），插入地区组供快速锁定单节点
-      // 注意：不用 anchorSmart（hidden:true 会被客户端 UI 过滤），节点智能组必须可见
+      // 每节点专属智能组（如 IN01智能：该节点全部入口的智能选路），插入地区组供快速锁定单节点
+      // hidden:true：不占代理页顶层列表，但组内引用项仍可选
       const nodeSmartRefs = [];
       for (const base of orderedBases) {
         const nodeRelays = reordered.filter(x => x.startsWith(base + " - "));
         if (nodeRelays.length >= 2) {
-          pushG({ name: base + "智能", type: "smart", strategy: "sticky-sessions",
-            uselightgbm: true, collectdata: false, "sample-rate": "1", "prefer-asn": false,
-            "policy-priority": "", "type-priority": "", "include-all-providers": false,
-            "empty-fallback": "REJECT", proxies: nodeRelays, icon: ab.icon });
+          pushG(Object.assign(anchorSmart(base + "智能", nodeRelays, ab.icon), { hidden: true }));
           nodeSmartRefs.push(base + "智能");
         }
       }

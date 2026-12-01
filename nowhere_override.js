@@ -431,22 +431,24 @@ function processProxies(proxies) {
     }
   }
   if (fragCount) console.log("[Nowhere] CF 分片副本已生成: " + fragCount + " 个（由 CF分片控制 组切换）");
-  // 未参与中转的节点统一加后缀  - 原始（与 .入口/.线路 命名风格一致）
+  // 未参与中转的节点统一加后缀：基础节点 "- 原始.分片关"（双套命名），高级节点 "- 原始"
   for (let oi = 0; oi < originalOutput.length; oi++) {
     const p = originalOutput[oi];
     if (!p || typeof p.name !== "string" || p.name.endsWith(" - 原始")) continue;
-    let nn = p.name + " - 原始";
+    const isBasic = p.name.includes("[基础]");
+    const suffix = isBasic ? " - 原始.分片关" : " - 原始";
+    let nn = p.name + suffix;
     let i = 2;
-    while (usedNames.has(nn)) { nn = p.name + " - 原始" + i; i++; }
+    while (usedNames.has(nn)) { nn = p.name + suffix + i; i++; }
     originalOutput[oi] = Object.assign({}, p, { name: nn });
     usedNames.add(nn);
   }
   // 分片副本命名：xxx - 原始分片（在 rename 之后生成，避免 usedNames 冲突）
   for (let fi = 0; fi < fragSuffixNodes.length; fi++) {
     const p = fragSuffixNodes[fi];
-    let nn = p.name + " - 原始分片";
+    let nn = p.name + " - 原始.分片开";
     let i = 2;
-    while (usedNames.has(nn)) { nn = p.name + " - 原始分片" + i; i++; }
+    while (usedNames.has(nn)) { nn = p.name + " - 原始.分片开" + i; i++; }
     fragSuffixNodes[fi] = Object.assign({}, p, { name: nn });
     usedNames.add(nn);
   }
@@ -561,7 +563,7 @@ function main(config) {
     return "";
   };
   const allNames = (config.proxies || []).map(p => p.name);
-  const relayNames = allNames.filter(n => String(n).includes(" - ") && !String(n).endsWith(" - 原始"));
+  const relayNames = allNames.filter(n => String(n).includes(" - ") && !String(n).endsWith(" - 原始") && !String(n).endsWith(" - 原始.分片开") && !String(n).endsWith(" - 原始.分片关"));
   const entryNames = [...new Set(relayNames.map(n => String(n).split(" - ").slice(1).join(" - ")))];
   const entryDisp = e => e + ".入口";           // 香港优化 → 香港优化.入口
   const tierDisp = t => t + ".线路";            // 高级 → 高级.线路 / 基础 → 基础.线路
@@ -818,50 +820,24 @@ function main(config) {
   for (const t of ["高级", "基础"]) { const g = take(tierDisp(t)); if (g) ordered.push(g); const sub = take(tierDisp(t) + "·智能"); if (sub) ordered.push(sub); }
   for (const e of entryNames) { const g = take(entryDisp(e)); if (g) ordered.push(g); const sub = take(entryDisp(e) + "·智能"); if (sub) ordered.push(sub); }
   for (const g of newGroups) { if (!ordered.some(x => x.name === g.name)) ordered.push(g); }
-  // ── 3f) 控制组：CF分片控制（两套基础节点切换）+ QUIC控制（UDP443 阻断开关）
-  // 收集基础原始节点名（rename 后的 "- 原始" 版）与分片副本名
-  const plainBasic = [], fragBasic = [];
-  for (const g0 of ordered) {
-    if (!Array.isArray(g0.proxies)) continue;
-    for (const m0 of g0.proxies) {
-      if (typeof m0 === "string" && m0.includes("[基础]") && m0.endsWith(" - 原始") && !plainBasic.includes(m0)) plainBasic.push(m0);
-    }
-  }
-  for (const p0 of fragSuffixNodes) if (!fragBasic.includes(p0.name)) fragBasic.push(p0.name);
-  if (plainBasic.length) {
-    const fragOn = { name: "分片:开", type: "select", proxies: fragBasic.length ? fragBasic : ["REJECT"], icon: ICON("airport") };
-    const fragOff = { name: "分片:关", type: "select", proxies: plainBasic, icon: ICON("airport") };
-    const fragCtl = { name: "CF分片控制", type: "select", proxies: ["分片:关", "分片:开"], icon: ICON("airport") };
-    // 子组与控制组插到 newGroups/ordered（proxy-groups 里必须存在才能被引用）
-    ordered.push(fragOn); ordered.push(fragOff); ordered.push(fragCtl);
-    // 引用替换：基础.线路组 与 地区组的原始基础段 → 单引用 CF分片控制
-    for (const grp of ordered) {
-      if (!Array.isArray(grp.proxies) || grp.name === "CF分片控制" || grp.name === "分片:关" || grp.name === "分片:开") continue;
-      const isTierBasic = grp.name === "基础.线路";
-      const isRegionGrp = regionAbbrs.includes(grp.name);
-      if (!isTierBasic && !isRegionGrp) continue;
-      const isBasicNode = (n) => typeof n === "string" && n.includes("[基础]") && (n.endsWith(" - 原始") || n.endsWith(" - 原始分片"));
-      const hasBasic = grp.proxies.some(isBasicNode);
-      if (!hasBasic) continue;
-      const firstIdx = grp.proxies.findIndex(isBasicNode);
-      const kept = grp.proxies.filter(n => !isBasicNode(n));
-      kept.splice(Math.min(firstIdx, kept.length), 0, "CF分片控制");
-      grp.proxies = kept;
-    }
-    // 基础.线路·智能 成员补充分片版（两套都测速选优）
-    const tierSub = ordered.find(g => g.name === "基础.线路·智能");
-    if (tierSub && Array.isArray(tierSub.proxies)) {
-      for (const fb of fragBasic) if (!tierSub.proxies.includes(fb)) tierSub.proxies.push(fb);
-    }
-  }
-  // QUIC 控制组（UDP 443：REJECT 阻断 QUIC 强制回落 TCP / DIRECT 放行）
-  const quicCtl = { name: "QUIC控制", type: "select", proxies: ["REJECT", "DIRECT"], icon: ICON("Global") };
-  ordered.push(quicCtl);
   // 应用  - 原始 改名到全部组引用
   const hasRename = Object.keys(renameMapGlobal).length > 0;
   for (const grp of ordered) {
     if (!hasRename || !Array.isArray(grp.proxies)) continue;
     grp.proxies = grp.proxies.map(n => (typeof n === "string" && renameMapGlobal[n]) ? renameMapGlobal[n] : n);
+  }
+  // ── 基础节点双套后缀：组引用统一为 "- 原始.分片关"（裸名/旧"- 原始"名都归一）
+  //    分片副本（"- 原始.分片开"）已随 allNames 进组，两套自然齐全
+  for (const grp of ordered) {
+    if (!Array.isArray(grp.proxies)) continue;
+    for (let mi = 0; mi < grp.proxies.length; mi++) {
+      const nm = grp.proxies[mi];
+      if (typeof nm !== "string" || !nm.includes("[基础]")) continue;
+      if (nm.endsWith(" - 原始")) grp.proxies[mi] = nm.replace(/ - 原始$/, "") + " - 原始.分片关";
+      else if (!nm.endsWith(" - 原始.分片关") && !nm.endsWith(" - 原始.分片开")) {
+        grp.proxies[mi] = nm + " - 原始.分片关";
+      }
+    }
   }
   // LightGBM 模型自动更新（smart 组 uselightgbm 依赖模型，与 mini/smart_tier 同款配置）
   config["lgbm-auto-update"] = !0;
@@ -872,8 +848,6 @@ function main(config) {
   // ── 8) 规则注入：Telegram IP 外部规则集 + 直连 + 进程规则 ──
   var rules = Array.isArray(config.rules) ? config.rules.slice() : ["MATCH,Proxies"];
   var injected = [];
-  // 0. QUIC 控制：UDP 443 走 QUIC控制 组（默认 REJECT 阻断 QUIC 强制回落 TCP）
-  injected.push("AND,((NETWORK,udp),(DST-PORT,443)),QUIC控制");
   // 1. 进程规则（最前）：YouTube/Telegram 第三方客户端走代理
   // YouTube 官方 + Morphe（第三方 YouTube）
   injected.push("PROCESS-NAME,com.google.android.youtube,YouTube");

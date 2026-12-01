@@ -294,6 +294,7 @@ function regionSupportsAccessPoint(region, ap) {
 // 核心逻辑：输入原节点数组 → 输出 [中转节点..., 保留节点...]
 // ════════════════════════════════════════════════════════════
 
+var fragSuffixNodes = [];
 function processProxies(proxies) {
   const stats = { total: proxies.length, targets: 0, untouched: 0, entryMachines: 0, fallback: 0, generated: 0, renamed: 0 };
   const logs = [];
@@ -415,22 +416,21 @@ function processProxies(proxies) {
   // KEEP_ORIGINAL_NODES=true  → 中转节点在前 + 全部原节点在后
   // KEEP_ORIGINAL_NODES=false → 中转节点在前 + 未参与中转的节点在后
   const originalOutput = KEEP_ORIGINAL_NODES ? proxies : untouchedNodes;
-  // ── TLS 分片（fragment）：CF 的 TLS ClientHello 被 GFW 阻断时，分片可绕过——让基础（原始线路）节点可用
-  //    仅对原始透传节点中 type=vless/trojan 且 tls 且 server 含 cf 的节点注入（中转节点由入口机出站，不受影响）
-  if (ENABLE_TLS_FRAGMENT) {
-    let fragCount = 0;
-    for (let fi = 0; fi < originalOutput.length; fi++) {
-      const p = originalOutput[fi];
-      if (!p || typeof p.server !== "string") continue;
-      if ((p.type === "vless" || p.type === "trojan") && p.tls && p.server.toLowerCase().includes("cf")) {
-        originalOutput[fi] = Object.assign({}, p, {
-          fragment: { start: "10-20", end: "50-100", interval: "10-20" }
-        });
-        fragCount++;
-      }
+  // ── CF 分片双套节点：CF 原始线路生成两套——普通版（无分片）+ 分片版（fragment，抗 SNI 阻断）
+  //    由「CF分片控制」组在两套之间切换（用户手动开关，不再用全局布尔）
+  fragSuffixNodes = [];   // 分片版基础节点（- 原始分片 后缀）
+  let fragCount = 0;
+  for (let fi = 0; fi < originalOutput.length; fi++) {
+    const p = originalOutput[fi];
+    if (!p || typeof p.server !== "string") continue;
+    if ((p.type === "vless" || p.type === "trojan") && p.tls && p.server.toLowerCase().includes("cf")) {
+      fragSuffixNodes.push(Object.assign({}, p, {
+        fragment: { start: "10-20", end: "50-100", interval: "10-20" }
+      }));
+      fragCount++;
     }
-    if (fragCount) console.log("[Nowhere] TLS 分片已开启: " + fragCount + " 个 CF 原始节点注入 fragment");
   }
+  if (fragCount) console.log("[Nowhere] CF 分片副本已生成: " + fragCount + " 个（由 CF分片控制 组切换）");
   // 未参与中转的节点统一加后缀  - 原始（与 .入口/.线路 命名风格一致）
   for (let oi = 0; oi < originalOutput.length; oi++) {
     const p = originalOutput[oi];
@@ -441,7 +441,16 @@ function processProxies(proxies) {
     originalOutput[oi] = Object.assign({}, p, { name: nn });
     usedNames.add(nn);
   }
-  const out = [...generatedNodes, ...originalOutput];
+  // 分片副本命名：xxx - 原始分片（在 rename 之后生成，避免 usedNames 冲突）
+  for (let fi = 0; fi < fragSuffixNodes.length; fi++) {
+    const p = fragSuffixNodes[fi];
+    let nn = p.name + " - 原始分片";
+    let i = 2;
+    while (usedNames.has(nn)) { nn = p.name + " - 原始分片" + i; i++; }
+    fragSuffixNodes[fi] = Object.assign({}, p, { name: nn });
+    usedNames.add(nn);
+  }
+  const out = [...generatedNodes, ...originalOutput, ...fragSuffixNodes];
 
   // 组引用同步：所有  - 原始 改名映射，替换各组里的旧成员名（防止悬空引用）
   renameMapGlobal = {};
@@ -809,6 +818,45 @@ function main(config) {
   for (const t of ["高级", "基础"]) { const g = take(tierDisp(t)); if (g) ordered.push(g); const sub = take(tierDisp(t) + "·智能"); if (sub) ordered.push(sub); }
   for (const e of entryNames) { const g = take(entryDisp(e)); if (g) ordered.push(g); const sub = take(entryDisp(e) + "·智能"); if (sub) ordered.push(sub); }
   for (const g of newGroups) { if (!ordered.some(x => x.name === g.name)) ordered.push(g); }
+  // ── 3f) 控制组：CF分片控制（两套基础节点切换）+ QUIC控制（UDP443 阻断开关）
+  // 收集基础原始节点名（rename 后的 "- 原始" 版）与分片副本名
+  const plainBasic = [], fragBasic = [];
+  for (const g0 of ordered) {
+    if (!Array.isArray(g0.proxies)) continue;
+    for (const m0 of g0.proxies) {
+      if (typeof m0 === "string" && m0.includes("[基础]") && m0.endsWith(" - 原始") && !plainBasic.includes(m0)) plainBasic.push(m0);
+    }
+  }
+  for (const p0 of fragSuffixNodes) if (!fragBasic.includes(p0.name)) fragBasic.push(p0.name);
+  if (plainBasic.length) {
+    const fragOn = { name: "分片:开", type: "select", proxies: fragBasic.length ? fragBasic : ["REJECT"], icon: ICON("airport") };
+    const fragOff = { name: "分片:关", type: "select", proxies: plainBasic, icon: ICON("airport") };
+    const fragCtl = { name: "CF分片控制", type: "select", proxies: ["分片:关", "分片:开"], icon: ICON("airport") };
+    // 子组与控制组插到 newGroups/ordered（proxy-groups 里必须存在才能被引用）
+    ordered.push(fragOn); ordered.push(fragOff); ordered.push(fragCtl);
+    // 引用替换：基础.线路组 与 地区组的原始基础段 → 单引用 CF分片控制
+    for (const grp of ordered) {
+      if (!Array.isArray(grp.proxies) || grp.name === "CF分片控制" || grp.name === "分片:关" || grp.name === "分片:开") continue;
+      const isTierBasic = grp.name === "基础.线路";
+      const isRegionGrp = regionAbbrs.includes(grp.name);
+      if (!isTierBasic && !isRegionGrp) continue;
+      const isBasicNode = (n) => typeof n === "string" && n.includes("[基础]") && (n.endsWith(" - 原始") || n.endsWith(" - 原始分片"));
+      const hasBasic = grp.proxies.some(isBasicNode);
+      if (!hasBasic) continue;
+      const firstIdx = grp.proxies.findIndex(isBasicNode);
+      const kept = grp.proxies.filter(n => !isBasicNode(n));
+      kept.splice(Math.min(firstIdx, kept.length), 0, "CF分片控制");
+      grp.proxies = kept;
+    }
+    // 基础.线路·智能 成员补充分片版（两套都测速选优）
+    const tierSub = ordered.find(g => g.name === "基础.线路·智能");
+    if (tierSub && Array.isArray(tierSub.proxies)) {
+      for (const fb of fragBasic) if (!tierSub.proxies.includes(fb)) tierSub.proxies.push(fb);
+    }
+  }
+  // QUIC 控制组（UDP 443：REJECT 阻断 QUIC 强制回落 TCP / DIRECT 放行）
+  const quicCtl = { name: "QUIC控制", type: "select", proxies: ["REJECT", "DIRECT"], icon: ICON("Global") };
+  ordered.push(quicCtl);
   // 应用  - 原始 改名到全部组引用
   const hasRename = Object.keys(renameMapGlobal).length > 0;
   for (const grp of ordered) {
@@ -824,6 +872,8 @@ function main(config) {
   // ── 8) 规则注入：Telegram IP 外部规则集 + 直连 + 进程规则 ──
   var rules = Array.isArray(config.rules) ? config.rules.slice() : ["MATCH,Proxies"];
   var injected = [];
+  // 0. QUIC 控制：UDP 443 走 QUIC控制 组（默认 REJECT 阻断 QUIC 强制回落 TCP）
+  injected.push("AND,((NETWORK,udp),(DST-PORT,443)),QUIC控制");
   // 1. 进程规则（最前）：YouTube/Telegram 第三方客户端走代理
   // YouTube 官方 + Morphe（第三方 YouTube）
   injected.push("PROCESS-NAME,com.google.android.youtube,YouTube");

@@ -30,7 +30,7 @@ const ENTRY_NODE_TEXT = `
 
 新加坡 01:新加坡优化
 新加坡 02:香港AWS
-新加坡 03:(实验性)特殊入口
+新加坡 03:新加坡优化
 
 美国 01:美国优化
 美国 02:日本软银
@@ -66,8 +66,7 @@ const REGION_DEFAULT_ENTRY = {
 // 共享入口组：同一组内的入口可在该组各区域间交叉切换（含官网提供的 IPv6 入口）
 const SHARED_ENTRY_GROUPS = {
   HK_TW_SG: [
-    "香港AWS", "香港Sakura", "老用户专享", "新加坡GCP", "新加坡AWS",
-    "(实验性)特殊入口",
+    "新加坡GCP", "新加坡AWS", "香港AWS", "香港Sakura", "老用户专享",
     "日本AWS",
     "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS"
   ],

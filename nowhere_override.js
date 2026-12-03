@@ -151,8 +151,6 @@ const UNTOUCHED_NAME_MARKERS = ["基础", "Smell", "测试"];
 
 // ── 11. 手动指定入口机地址（优先级最高）──
 // ── 原订阅与组合库 ─────────────────────────────────────────────
-// 原订阅: https://nowhere.ytoo.online/nowhereOwO/5f37a87fa60d26675b03473b1e1ab59a
-//   （vless URI 列表，内容=用户面板当前保存的"入口×落地"组合，面板改动后重新拉取即更新）
 // 机制定论：reality 参数(pbk/sid)与端口均为"入口机×落地"组合级独立分配；
 //   入口机域名按入口区分（aws-sg-apccd=默认系/cdn-jp-hr5k=日本优化/fgfw.jichang.best=日本GCP/
 //   aws-hk-cpdd=香港AWS/152.175.13.8=香港Sakura/217.217.34.216=老用户专享/34.124.151.167=新加坡GCP/

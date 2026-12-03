@@ -643,24 +643,39 @@ function main(config) {
     if (out.__done) { delete out.__done; }
     else if (isRegion) {
       // 地区组：select（可见），组内前插本组隐藏智能 + 全局智能选择
-      // 默认入口提权（组内局部）：同一节点的多个中转中，其 ENTRY_NODE_MAP 主入口排该节点中转首位。
+      // 组内中转排序 = 机场官网切换入口的顺序（按节点所在区域清单序，非默认提权）；
       // 节点之间相对顺序不变（不影响全局智能选择组顺序）。
       const reorderedLocal = [];
-      const pending = new Map();   // base → {default: relay, rest: []}
+      const pending = new Map();   // base → 中转列表
       const orderedBases = [];
       for (const nm of newProxies) {
         const sep = nm.indexOf(" - ");
         const base = sep > 0 ? nm.slice(0, sep) : nm;
-        if (!pending.has(base)) { pending.set(base, { def: null, rest: [] }); orderedBases.push(base); }
-        const rec = pending.get(base);
-        const defAp = ENTRY_NODE_MAP[getNodeKey(base)];
-        if (defAp && nm.slice(sep + 3) === defAp && !rec.def) rec.def = nm;
-        else rec.rest.push(nm);
+        if (!pending.has(base)) { pending.set(base, []); orderedBases.push(base); }
+        pending.get(base).push(nm);
       }
+      // 区域清单（官网切换顺序）：香港/台湾/新加坡=HK_TW_SG（默认项居首），日本/美国/其它=ZJ
+      const regionWord = g.name === "HK" ? "香港" : g.name === "TW" ? "台湾" : g.name === "SG" ? "新加坡"
+        : g.name === "JP" ? "日本" : g.name === "US" ? "美国" : (Object.keys(REGION_ABBR).find(k => REGION_ABBR[k] && REGION_ABBR[k].abbr === g.name) || "");
+      const grpKey = regionWord && REGION_ACCESS_GROUP && REGION_ACCESS_GROUP[regionWord];
+      const officialList = grpKey && SHARED_ENTRY_GROUPS[grpKey] ? SHARED_ENTRY_GROUPS[grpKey].slice() : [];
+      // 官网清单第一位 = 区域默认项（如"(默认)香港 优化"）
+      const regionDefAp = regionWord && REGION_DEFAULT_ENTRY[regionWord];
+      if (regionDefAp) {
+        const di = officialList.indexOf(regionDefAp);
+        if (di >= 0) officialList.splice(di, 1);
+        officialList.unshift(regionDefAp);
+      }
+      // 各区域默认项居官网清单首位（默认入口不是清单固有首位时补到最前）
       for (const base of orderedBases) {
-        const rec = pending.get(base);
-        if (rec.def) reorderedLocal.push(rec.def);
-        reorderedLocal.push(...rec.rest);
+        const relays = pending.get(base);
+        const rank = (nm) => {
+          const ap = nm.slice(nm.indexOf(" - ") + 3);
+          const idx = officialList.indexOf(ap);
+          return idx < 0 ? officialList.length + 100 : idx;  // 严格官网清单序；非清单项排最后
+        };
+        relays.sort((a, b) => rank(a) - rank(b));
+        reorderedLocal.push(...relays);
       }
       // 地区组排序：高级各入口节点（交叉中转）→ 原始高级 → 原始基础
       const relayHigh = [], origHigh = [], origBase = [], others = [];
@@ -722,22 +737,32 @@ function main(config) {
     if (!ab) continue;
     if (!seen.has(ab.abbr)) {
       const mem = byRegion[w] || [];
-      // 默认入口提权（组内局部）：同一节点的多个中转中，其 ENTRY_NODE_MAP 主入口排该节点中转首位
+      // 组内中转排序 = 官网切换入口顺序（所属区域清单序，无默认提权）
       const reordered = [];
       const pending = new Map(), orderedBases = [];
       for (const nm of mem) {
         const sep = nm.indexOf(" - ");
         const base = sep > 0 ? nm.slice(0, sep) : nm;
-        if (!pending.has(base)) { pending.set(base, { def: null, rest: [] }); orderedBases.push(base); }
-        const rec = pending.get(base);
-        const defAp = ENTRY_NODE_MAP[getNodeKey(base)];
-        if (defAp && nm.slice(sep + 3) === defAp && !rec.def) rec.def = nm;
-        else rec.rest.push(nm);
+        if (!pending.has(base)) { pending.set(base, []); orderedBases.push(base); }
+        pending.get(base).push(nm);
       }
+      const grpKey3c = REGION_ACCESS_GROUP[w];
+      const officialList3c = grpKey3c && SHARED_ENTRY_GROUPS[grpKey3c] ? SHARED_ENTRY_GROUPS[grpKey3c].slice() : [];
+      const regionDefAp3c = REGION_DEFAULT_ENTRY[w];
+      if (regionDefAp3c) {
+        const di = officialList3c.indexOf(regionDefAp3c);
+        if (di >= 0) officialList3c.splice(di, 1);
+        officialList3c.unshift(regionDefAp3c);
+      }
+      const rank3c = (nm) => {
+        const ap = nm.slice(nm.indexOf(" - ") + 3);
+        const idx = officialList3c.indexOf(ap);
+        return idx < 0 ? officialList3c.length + 100 : idx;
+      };
       for (const base of orderedBases) {
-        const rec = pending.get(base);
-        if (rec.def) reordered.push(rec.def);
-        reordered.push(...rec.rest);
+        const relays = pending.get(base);
+        relays.sort((a, b) => rank3c(a) - rank3c(b));
+        reordered.push(...relays);
       }
       pushG(anchorSmart(ab.abbr + "·智能", reordered, ab.icon));
       // 每节点专属智能组（如 IN01智能：该节点全部入口的智能选路），插入地区组供快速锁定单节点

@@ -381,13 +381,10 @@ function processProxies(proxies) {
   };
 
 
-  function pushRelay(entry, name, baseProxy) {
-    // 中转节点 = 落地节点真实参数（uuid/pbk/sid/ws 等）+ 入口机的 server/port（接入点）
-    const np = Object.assign({}, baseProxy, {
-      name: uniqueName(name),
-      server: entry.server,
-      port: entry.port || baseProxy.port
-    });
+    function pushRelay(entry, name, baseProxy) {
+    // 中转节点参数来自入口机节点（entry.proxy）——机场接入点切换的真实通道：
+    // 入口机节点本身即"经该入口进机场网络"的可用隧道（落地参数+任意入口机域名组合在机场端不存在）
+    const np = Object.assign({}, entry.proxy, { name: uniqueName(name) });
     generatedNodes.push(np);
   }
 

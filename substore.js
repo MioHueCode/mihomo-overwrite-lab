@@ -165,8 +165,6 @@ const UNTOUCHED_NAME_MARKERS = ["基础", "Smell", "测试"];
 
 // ── 11. 手动指定入口机地址（优先级最高）──
 // ── 原订阅与组合库 ─────────────────────────────────────────────
-// 原订阅: https://nowhere.ytoo.online/nowhereOwO/5f37a87fa60d26675b03473b1e1ab59a
-//   （vless URI 列表，内容=用户面板当前保存的"入口×落地"组合，面板改动后重新拉取即更新）
 // 机制定论：reality 参数(pbk/sid)与端口均为"入口机×落地"组合级独立分配；
 //   入口机域名按入口区分（aws-sg-apccd=默认系/cdn-jp-hr5k=日本优化/fgfw.jichang.best=日本GCP/
 //   aws-hk-cpdd=香港AWS/152.175.13.8=香港Sakura/217.217.34.216=老用户专享/34.124.151.167=新加坡GCP/
@@ -411,8 +409,7 @@ function processProxies(proxies) {
 
 
     function pushRelay(entry, name, baseProxy) {
-    // 真交叉优先：ENTRY_PORT_MAP 收录的组合（落地参数+该组合真实 server/port，出口=落地地区）
-    // 未收录的组合回退为入口机节点参数（可连通，出口=入口机地区）
+    // 真交叉优先：ENTRY_PORT_MAP 收录的组合（落地参数+组合真实 server/port/pbk/sid）
     const sep = name.indexOf(" - ");
     let baseName = sep > 0 ? name.slice(0, sep) : name;
     const ap = sep > 0 ? name.slice(sep + 3) : "";
@@ -423,7 +420,12 @@ function processProxies(proxies) {
       generatedNodes.push(np);
       return;
     }
-    const np = Object.assign({}, entry.proxy, { name: uniqueName(name) });
+    // 实验模式：落地节点真实参数（uuid/pbk/sid/sni/ws 全保留）+ 入口机 server/port
+    const np = Object.assign({}, baseProxy, {
+      name: uniqueName(name),
+      server: entry.server,
+      port: entry.port || baseProxy.port
+    });
     generatedNodes.push(np);
   }
 

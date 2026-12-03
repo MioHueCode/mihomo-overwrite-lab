@@ -16,7 +16,7 @@
 // 用途：① 用该节点的 server 收集"入口机地址" ② 所有落地节点可从这些入口点进
 // 接入点是"仅支持原始线路"的不要写进来。
 const ENTRY_NODE_TEXT = `
-香港 01:香港优化
+香港 01:香港Sakura
 香港 02:新加坡GCP
 香港 03:新加坡AWS
 
@@ -66,7 +66,7 @@ const REGION_DEFAULT_ENTRY = {
 // 共享入口组：同一组内的入口可在该组各区域间交叉切换（含官网提供的 IPv6 入口）
 const SHARED_ENTRY_GROUPS = {
   HK_TW_SG: [
-    "香港AWS", "新加坡GCP", "新加坡AWS",
+    "香港AWS", "香港Sakura", "老用户专享", "新加坡GCP", "新加坡AWS",
     "(实验性)特殊入口",
     "日本AWS",
     "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS"

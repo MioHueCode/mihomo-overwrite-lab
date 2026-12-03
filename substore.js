@@ -164,6 +164,14 @@ const SKIP_MARKERS = new Set([
 const UNTOUCHED_NAME_MARKERS = ["基础", "Smell", "测试"];
 
 // ── 11. 手动指定入口机地址（优先级最高）──
+// ── 真交叉端口表（可选，逐步积累）────────────────────────────────
+// 机场机制：入口机域名按入口区分，端口按"入口×落地"组合分配（uuid 全订阅相同，落地由端口路由）。
+// 在机场面板把某节点入口改为 X 并保存后重新拉订阅，该节点 server/port 即为"X×该落地"的真实组合。
+// 把观察到的组合填进此表，脚本即可生成出口正确的真交叉中转；未收录的组合回退为入口机参数（出口=入口地区）。
+// 格式：'落地节点名:入口名': { server: 'xxx.private.nowhere-backend.xyz', port: 12345 }
+const ENTRY_PORT_MAP = {
+  // 示例: '香港 01:新加坡GCP': { server: 'sg-gcp.private.nowhere-backend.xyz', port: 8850 },
+};
 const MANUAL_ENTRY_SERVERS = {
   // "新加坡优化": "sg-opt.example.com",
 };
@@ -394,8 +402,18 @@ function processProxies(proxies) {
 
 
     function pushRelay(entry, name, baseProxy) {
-    // 中转节点参数来自入口机节点（entry.proxy）——机场接入点切换的真实通道：
-    // 入口机节点本身即"经该入口进机场网络"的可用隧道（落地参数+任意入口机域名组合在机场端不存在）
+    // 真交叉优先：ENTRY_PORT_MAP 收录的组合（落地参数+该组合真实 server/port，出口=落地地区）
+    // 未收录的组合回退为入口机节点参数（可连通，出口=入口机地区）
+    const sep = name.indexOf(" - ");
+    let baseName = sep > 0 ? name.slice(0, sep) : name;
+    const ap = sep > 0 ? name.slice(sep + 3) : "";
+    baseName = baseName.replace(/^\[[^\]]+\]\s*/, "").replace(/^[^A-Za-z0-9\u4e00-\u9fa5]*/, "").trim();
+    const hit = ENTRY_PORT_MAP[baseName + ":" + ap];
+    if (hit && hit.server && hit.port && baseProxy) {
+      const np = Object.assign({}, baseProxy, { name: uniqueName(name), server: hit.server, port: hit.port });
+      generatedNodes.push(np);
+      return;
+    }
     const np = Object.assign({}, entry.proxy, { name: uniqueName(name) });
     generatedNodes.push(np);
   }

@@ -66,13 +66,15 @@ const REGION_DEFAULT_ENTRY = {
 // 共享入口组：同一组内的入口可在该组各区域间交叉切换（含官网提供的 IPv6 入口）
 const SHARED_ENTRY_GROUPS = {
   HK_TW_SG: [
-    "新加坡GCP", "新加坡AWS", "香港AWS", "香港Sakura", "老用户专享",
+    "新加坡GCP", "新加坡AWS", "香港AWS", "香港Sakura",
     "日本AWS",
-    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS"
+    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS",
+    "老用户专享"
   ],
   ZJ: [
-    "老用户专享", "日本GCP", "日本AWS", "日本软银",
-    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS"
+    "日本GCP", "日本AWS", "日本软银",
+    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS",
+    "老用户专享"
   ]
 };
 

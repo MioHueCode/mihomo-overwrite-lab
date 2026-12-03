@@ -380,8 +380,14 @@ function processProxies(proxies) {
     }
   };
 
-  function pushRelay(entry, name) {
-    const np = Object.assign({}, entry.proxy, { name: uniqueName(name) });
+
+  function pushRelay(entry, name, baseProxy) {
+    // 中转节点 = 落地节点真实参数（uuid/pbk/sid/ws 等）+ 入口机的 server/port（接入点）
+    const np = Object.assign({}, baseProxy, {
+      name: uniqueName(name),
+      server: entry.server,
+      port: entry.port || baseProxy.port
+    });
     generatedNodes.push(np);
   }
 
@@ -390,7 +396,7 @@ function processProxies(proxies) {
       const baseName = stripEntrySuffixes(item.proxy.name);
       for (const ap of REGION_ENTRY_LISTS[item.region]) {
         const entry = RESOLVED[ap];
-        if (entry) pushRelay(entry, `${baseName} - ${ap}`);
+        if (entry) pushRelay(entry, `${baseName} - ${ap}`, item.proxy);
       }
     }
   } else if (SORT_MODE === 2) {
@@ -399,7 +405,7 @@ function processProxies(proxies) {
       if (!entry) continue;
       for (const item of targetNodes) {
         if (regionSupportsAccessPoint(item.region, ap)) {
-          pushRelay(entry, `${stripEntrySuffixes(item.proxy.name)} - ${ap}`);
+          pushRelay(entry, `${stripEntrySuffixes(item.proxy.name)} - ${ap}`, item.proxy);
         }
       }
     }

@@ -396,20 +396,10 @@ function processProxies(proxies) {
   };
 
 
-    function pushRelay(entry, name, baseProxy) {
-    // 真交叉优先：ENTRY_PORT_MAP 收录的组合（落地参数+该组合真实 server/port，出口=落地地区）
-    // 未收录的组合回退为入口机节点参数（可连通，出口=入口机地区）
-    const sep = name.indexOf(" - ");
-    let baseName = sep > 0 ? name.slice(0, sep) : name;
-    const ap = sep > 0 ? name.slice(sep + 3) : "";
-    baseName = baseName.replace(/^\[[^\]]+\]\s*/, "").replace(/^[^A-Za-z0-9\u4e00-\u9fa5]*/, "").trim();
-    const hit = ENTRY_PORT_MAP[baseName + ":" + ap];
-    if (hit && hit.server && hit.port && baseProxy) {
-      const np = Object.assign({}, baseProxy, { name: uniqueName(name), server: hit.server, port: hit.port });
-      generatedNodes.push(np);
-      return;
-    }
-    const np = Object.assign({}, entry.proxy, { name: uniqueName(name) });
+      function pushRelay(entry, name, baseProxy) {
+    // 真交叉机制（实测验证）：端口=落地绑定（跨入口机有效），server=入口任选。
+    // 生成 = 落地节点全部参数（含 port）+ 仅替换 server 为入口机地址。
+    const np = Object.assign({}, baseProxy, { name: uniqueName(name), server: entry.server });
     generatedNodes.push(np);
   }
 

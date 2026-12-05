@@ -56,7 +56,7 @@ const REGION_DEFAULT_ENTRY = {
   "美国":    "美国优化",
   "意大利":  "日本优化",
   "印度":    "日本优化",
-  "泰国":    "(IPv6)日本AWS",
+  "泰国":    "日本优化",
   "墨西哥":  "日本优化",
   "巴西":    "日本优化"
 };
@@ -70,7 +70,7 @@ const SHARED_ENTRY_GROUPS = {
     "老用户专享"
   ],
   ZJ: [
-    "日本GCP", "日本AWS", "日本软银",
+    "日本优化", "日本GCP", "日本AWS", "日本软银",
     "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS",
     "老用户专享"
   ]
@@ -792,9 +792,15 @@ function main(config) {
         pushG(Object.assign(anchorSmart(nm, nodeRelays, ab.icon), { hidden: true }));
         if (!nodeSmartRefs.includes(nm)) nodeSmartRefs.push(nm);
       }
-      // 组成员：地区·智能 → 各节点专属智能（JP01智能等）→ 各节点中转（去掉全局智能选择/最低延迟）
+      // 组成员：地区·智能 → 各节点专属智能（JP01智能等）→ 各节点中转 → 原始节点段（高级原始+基础双套）
+      // 原始节点收集：本区域的高级原始（- 原始 结尾）+ 基础双套（- 原始.分片开/关）
+      const origNodes = allNames.filter(n => {
+        if (!n.startsWith("[") || !(n.includes(" - 原始") || n.includes(" - 原始.分片"))) return false;
+        const rw = regionWordOf(n);
+        return rw === w;
+      });
       pushG({ name: ab.abbr, type: "select",
-        proxies: [ab.abbr + "·智能", ...nodeSmartRefs, ...reordered], icon: ab.icon });
+        proxies: [ab.abbr + "·智能", ...nodeSmartRefs, ...reordered, ...origNodes], icon: ab.icon });
     }
   }
 

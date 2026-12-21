@@ -70,13 +70,11 @@ const SHARED_ENTRY_GROUPS = {
   HK_TW_SG: [
     "新加坡GCP", "新加坡AWS", "香港AWS", "香港Sakura", "韩国AWS",
     "日本AWS",
-    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS", "(IPv6)韩国AWS", "(IPv6)香港AWS",
-    "老用户专享"
+    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS", "(IPv6)韩国AWS", "(IPv6)香港AWS"
   ],
   ZJ: [
     "日本优化", "日本GCP", "日本AWS", "日本软银",
-    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS", "(IPv6)韩国AWS", "(IPv6)香港AWS",
-    "老用户专享"
+    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS", "(IPv6)韩国AWS", "(IPv6)香港AWS"
   ]
 };
 

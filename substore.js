@@ -46,7 +46,7 @@ const ENTRY_NODE_TEXT = `
 日本 03:日本AWS
 
 台湾 01:台湾优化
-台湾 02:老用户专享
+台湾 02:韩国AWS
 台湾 03:台湾优化
 
 新加坡 01:新加坡优化
@@ -58,10 +58,10 @@ const ENTRY_NODE_TEXT = `
 美国 03:美国优化
 
 意大利 01:日本优化
-印度 01:(IPv6)日本优化
+印度 01:(IPv6)香港AWS
 泰国 01:(IPv6)日本AWS
 马来 01:(IPv6)新加坡AWS
-澳洲 01:日本优化
+澳洲 01:(IPv6)韩国AWS
 墨西哥 01:(IPv6)新加坡AWS
 巴西 01:日本优化
 `;
@@ -89,14 +89,14 @@ const REGION_DEFAULT_ENTRY = {
 // 共享入口组：同一组内的入口可在该组各区域间交叉切换（含官网提供的 IPv6 入口）
 const SHARED_ENTRY_GROUPS = {
   HK_TW_SG: [
-    "新加坡GCP", "新加坡AWS", "香港AWS", "香港Sakura",
+    "新加坡GCP", "新加坡AWS", "香港AWS", "香港Sakura", "韩国AWS",
     "日本AWS",
-    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS",
+    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS", "(IPv6)韩国AWS", "(IPv6)香港AWS",
     "老用户专享"
   ],
   ZJ: [
     "日本优化", "日本GCP", "日本AWS", "日本软银",
-    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS",
+    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS", "(IPv6)韩国AWS", "(IPv6)香港AWS",
     "老用户专享"
   ]
 };

@@ -38,30 +38,30 @@
 // 接入点是"仅支持原始线路"的不要写进来。
 const ENTRY_NODE_TEXT = `
 香港 01:香港优化
-香港 02:香港AWS
+香港 02:香港Sakura
 香港 03:香港Sakura
 
 日本 01:日本优化
-日本 02:日本GCP
-日本 03:日本AWS
+日本 02:日本AWS 1
+日本 03:日本AWS 2
 
 台湾 01:台湾优化
 台湾 02:韩国AWS
 台湾 03:台湾优化
 
 新加坡 01:新加坡优化
-新加坡 02:新加坡GCP
-新加坡 03:新加坡AWS
+新加坡 02:新加坡优化
+新加坡 03:新加坡优化
 
 美国 01:美国优化
 美国 02:日本软银
 美国 03:美国优化
 
 意大利 01:日本优化
-印度 01:(IPv6)香港AWS
-泰国 01:(IPv6)日本AWS
-马来 01:(IPv6)新加坡AWS
-澳洲 01:(IPv6)韩国AWS
+印度 01:(IPv6)日本AWS 1
+泰国 01:(IPv6)日本AWS 1
+马来 01:(IPv6)韩国AWS
+澳洲 01:日本优化
 墨西哥 01:(IPv6)新加坡AWS
 巴西 01:日本优化
 `;
@@ -89,13 +89,12 @@ const REGION_DEFAULT_ENTRY = {
 // 共享入口组：同一组内的入口可在该组各区域间交叉切换（含官网提供的 IPv6 入口）
 const SHARED_ENTRY_GROUPS = {
   HK_TW_SG: [
-    "新加坡GCP", "新加坡AWS", "香港AWS", "香港Sakura", "韩国AWS",
-    "日本AWS",
-    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS", "(IPv6)韩国AWS", "(IPv6)香港AWS"
+    "香港优化", "香港Sakura", "韩国AWS", "日本AWS 1", "日本AWS 2", "日本软银",
+    "(IPv6)日本AWS 1", "(IPv6)日本AWS 2", "(IPv6)新加坡AWS", "(IPv6)韩国AWS"
   ],
   ZJ: [
-    "日本优化", "日本GCP", "日本AWS", "日本软银",
-    "(IPv6)日本优化", "(IPv6)日本AWS", "(IPv6)新加坡AWS", "(IPv6)韩国AWS", "(IPv6)香港AWS"
+    "日本优化", "日本AWS 1", "日本AWS 2", "日本软银",
+    "(IPv6)日本AWS 1", "(IPv6)日本AWS 2", "(IPv6)新加坡AWS", "(IPv6)韩国AWS"
   ]
 };
 

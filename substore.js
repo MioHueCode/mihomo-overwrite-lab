@@ -93,7 +93,7 @@ const SHARED_ENTRY_GROUPS = {
     "(IPv6)日本AWS 1", "(IPv6)日本AWS 2", "(IPv6)新加坡AWS", "(IPv6)韩国AWS"
   ],
   ZJ: [
-    "日本优化", "日本AWS 1", "日本AWS 2", "日本软银",
+    "日本优化", "香港Sakura", "韩国AWS", "日本AWS 1", "日本AWS 2", "日本软银",
     "(IPv6)日本AWS 1", "(IPv6)日本AWS 2", "(IPv6)新加坡AWS", "(IPv6)韩国AWS"
   ]
 };

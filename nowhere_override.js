@@ -38,7 +38,7 @@ const ENTRY_NODE_TEXT = `
 
 意大利 01:日本优化
 印度 01:(IPv6)日本AWS 1
-泰国 01:(IPv6)日本AWS 1
+泰国 01:(IPv6)日本AWS 2
 马来 01:(IPv6)韩国AWS
 澳洲 01:日本优化
 墨西哥 01:(IPv6)新加坡AWS

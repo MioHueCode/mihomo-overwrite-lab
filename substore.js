@@ -47,7 +47,7 @@ const ENTRY_NODE_TEXT = `
 
 台湾 01:台湾优化
 台湾 02:韩国AWS
-台湾 03:台湾优化
+台湾 03:台湾HiNet
 
 新加坡 01:新加坡优化
 新加坡 02:新加坡优化
@@ -90,11 +90,13 @@ const REGION_DEFAULT_ENTRY = {
 const SHARED_ENTRY_GROUPS = {
   HK_TW_SG: [
     "香港优化", "香港Sakura", "韩国AWS", "日本AWS 1", "日本AWS 2", "日本软银",
-    "(IPv6)日本AWS 1", "(IPv6)日本AWS 2", "(IPv6)新加坡AWS", "(IPv6)韩国AWS"
+    "(IPv6)日本AWS 1", "(IPv6)日本AWS 2", "(IPv6)新加坡AWS", "(IPv6)韩国AWS",
+    "台湾HiNet"
   ],
   ZJ: [
     "日本优化", "香港Sakura", "韩国AWS", "日本AWS 1", "日本AWS 2", "日本软银",
-    "(IPv6)日本AWS 1", "(IPv6)日本AWS 2", "(IPv6)新加坡AWS", "(IPv6)韩国AWS"
+    "(IPv6)日本AWS 1", "(IPv6)日本AWS 2", "(IPv6)新加坡AWS", "(IPv6)韩国AWS",
+    "台湾HiNet"
   ]
 };
 

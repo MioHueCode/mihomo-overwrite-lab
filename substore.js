@@ -443,11 +443,37 @@ function processProxies(proxies) {
   stats.untouched = untouchedNodes.length;
   stats.generated = generatedNodes.length;
 
-  // ── 第 5 步：输出 ──
-  // KEEP_ORIGINAL_NODES=true  → 中转节点在前 + 全部原节点在后
-  // KEEP_ORIGINAL_NODES=false → 中转节点在前 + 未参与中转的节点在后
+  // ── 第 4.5 步：基础节点 CF 分片双套（对齐 nowhere_override 命名）──
+  // CF 原始线路（server 含 cf）的基础保留节点：原节点加后缀 "- 原始.分片关"，并生成
+  // fragment 副本 "- 原始.分片开"（抗 SNI 阻断）。高级节点不加后缀。
   const originalOutput = KEEP_ORIGINAL_NODES ? proxies : untouchedNodes;
-  const out = [...generatedNodes, ...originalOutput];
+  const fragCopies = [];
+  let fragCount = 0;
+  for (let fi = 0; fi < originalOutput.length; fi++) {
+    const p = originalOutput[fi];
+    if (!p || typeof p.name !== "string") continue;
+    if (p.name.includes("[基础]") && (p.type === "vless" || p.type === "trojan") && p.tls &&
+        typeof p.server === "string" && p.server.toLowerCase().includes("cf")) {
+      // 原节点改名 "- 原始.分片关"
+      let nOff = p.name + " - 原始.分片关";
+      let k = 2;
+      while (usedNames.has(nOff)) { nOff = p.name + " - 原始.分片关" + k; k++; }
+      originalOutput[fi] = Object.assign({}, p, { name: nOff });
+      usedNames.add(nOff);
+      // 分片副本 "- 原始.分片开"
+      let nFk = p.name + " - 原始.分片开";
+      k = 2;
+      while (usedNames.has(nFk)) { nFk = p.name + " - 原始.分片开" + k; k++; }
+      fragCopies.push(Object.assign({}, p, { name: nFk, fragment: { start: "10-20", end: "50-100", interval: "10-20" } }));
+      usedNames.add(nFk);
+      fragCount++;
+    }
+  }
+  if (fragCount) console.log("[substore.js v2.0] 基础分片双套已生成: " + fragCount + " 对（原始.分片开 / 原始.分片关）");
+
+  // ── 第 5 步：输出 ──
+  // 中转节点在前 + 分片开副本 + 保留节点（含分片关改名）
+  const out = [...generatedNodes, ...fragCopies, ...originalOutput];
 
   // 自检日志
   console.log(`[substore.js v2.0] 输入 ${stats.total} | 参与中转 ${stats.targets} | 保留 ${stats.untouched} | ` +

@@ -536,6 +536,32 @@ function main(config) {
   const alreadyConverted = original.length > 0 && suffixed / original.length > 0.3;
   const out = alreadyConverted ? original : processProxies(original);
   console.log("[nowhere_override] 输入 " + original.length + (alreadyConverted ? "（已转换，跳过生成）" : "（原订阅，生成交叉中转）") + " → 输出 " + out.length);
+  // 1b) 幂等补分片双套：已转换订阅（旧版 Sub-Store 产物）没有分片开副本时在此补齐
+  if (alreadyConverted && !out.some(p => typeof p.name === "string" && p.name.endsWith(" - 原始.分片开"))) {
+    const usedFrag = new Set(out.map(p => p.name));
+    const fragAdds = [];
+    for (let fi = 0; fi < out.length; fi++) {
+      const p = out[fi];
+      if (!p || typeof p.name !== "string") continue;
+      if (p.name.indexOf("[基础]") < 0) continue;
+      if (/ - 原始\.分片(开|关)$/.test(p.name)) continue;
+      if (!(p.type === "vless" || p.type === "trojan") || !p.tls) continue;
+      if (String(p.server || "").toLowerCase().indexOf("cf") < 0) continue;
+      const baseName = p.name;
+      let nOff = baseName + " - 原始.分片关", kk = 2;
+      while (usedFrag.has(nOff)) { nOff = baseName + " - 原始.分片关" + kk; kk++; }
+      out[fi] = Object.assign({}, p, { name: nOff });
+      usedFrag.add(nOff);
+      let nFk = baseName + " - 原始.分片开"; kk = 2;
+      while (usedFrag.has(nFk)) { nFk = baseName + " - 原始.分片开" + kk; kk++; }
+      fragAdds.push(Object.assign({}, p, { name: nFk, fragment: { start: "10-20", end: "50-100", interval: "10-20" } }));
+      usedFrag.add(nFk);
+    }
+    if (fragAdds.length) {
+      out.push(...fragAdds);
+      console.log("[nowhere_override] 已转换订阅补分片双套: " + fragAdds.length + " 对（原始.分片开 / 原始.分片关）");
+    }
+  }
   config.proxies = out;
 
   // 2) DNS 完全照抄原订阅；无 dns 段（URI 链路）时注入机场原版

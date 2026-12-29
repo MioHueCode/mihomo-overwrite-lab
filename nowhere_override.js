@@ -445,7 +445,7 @@ function processProxies(proxies) {
   for (let fi = 0; fi < originalOutput.length; fi++) {
     const p = originalOutput[fi];
     if (!p || typeof p.server !== "string") continue;
-    if ((p.type === "vless" || p.type === "trojan") && p.tls && p.server.toLowerCase().includes("cf")) {
+    if ((p.type === "vless" || p.type === "trojan") && p.tls && (String(p.name || "").includes("[基础]") || p.server.toLowerCase().includes("cf"))) {
       fragSuffixNodes.push(Object.assign({}, p, {
         fragment: { start: "10-20", end: "50-100", interval: "10-20" }
       }));
@@ -546,7 +546,6 @@ function main(config) {
       if (p.name.indexOf("[基础]") < 0) continue;
       if (/ - 原始\.分片(开|关)$/.test(p.name)) continue;
       if (!(p.type === "vless" || p.type === "trojan") || !p.tls) continue;
-      if (String(p.server || "").toLowerCase().indexOf("cf") < 0) continue;
       const baseName = p.name;
       let nOff = baseName + " - 原始.分片关", kk = 2;
       while (usedFrag.has(nOff)) { nOff = baseName + " - 原始.分片关" + kk; kk++; }

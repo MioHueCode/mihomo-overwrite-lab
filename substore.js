@@ -453,7 +453,7 @@ function processProxies(proxies) {
     const p = originalOutput[fi];
     if (!p || typeof p.name !== "string") continue;
     if (p.name.includes("[基础]") && (p.type === "vless" || p.type === "trojan") && p.tls &&
-        typeof p.server === "string" && p.server.toLowerCase().includes("cf")) {
+        typeof p.server === "string") {
       // 原节点改名 "- 原始.分片关"
       let nOff = p.name + " - 原始.分片关";
       let k = 2;

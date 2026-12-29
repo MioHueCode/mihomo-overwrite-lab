@@ -709,6 +709,15 @@ function main(config) {
       }
       reorderedLocal.length = 0;
       reorderedLocal.push(...relayHigh, ...origHigh, ...origBase, ...others);
+      // 地区组补分片开节点：原订阅地区组只有裸名（→分片关），分片开副本需从 allNames 补入
+      // （对应该区域的 "- 原始.分片开" 节点，排在 origBase 之后）
+      {
+        const rwName = Object.keys(REGION_ABBR).find(w => REGION_ABBR[w] && REGION_ABBR[w].abbr === g.name);
+        if (rwName) {
+          const fkNodes = allNames.filter(n => String(n).includes("[基础]") && String(n).endsWith(" - 原始.分片开") && regionWordOf(n) === rwName && !reorderedLocal.includes(n));
+          if (fkNodes.length) reorderedLocal.push(...fkNodes);
+        }
+      }
       const sub = anchorSmart(g.name + "·智能", reorderedLocal.slice(), gAbbr ? gAbbr.icon : (REGION_ABBR_LIST.find(a=>a.abbr===g.name)||{}).icon);
       pushG(sub);
       // 每节点专属智能组（HK01智能/JP01智能…，hidden 不占代理页顶层，组内引用可选）
